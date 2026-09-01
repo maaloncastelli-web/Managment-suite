@@ -1,0 +1,990 @@
+<title>Panel de Presupuesto de Caja</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --plane:#eef0f3; --surface:#ffffff; --surface-2:#f6f7f9; --surface-3:#eceef1;
+  --ink:#14171c; --ink-2:#4e555f; --muted:#828a94;
+  --grid:#e4e7eb; --axis:#c6ccd3; --hairline:rgba(20,23,28,.11);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300;
+  --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
+  --good-ink:#006300; --critical-ink:#a52626;
+  --shadow:0 1px 2px rgba(20,23,28,.05), 0 8px 24px -18px rgba(20,23,28,.28);
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --plane:#0d0f12; --surface:#171a1e; --surface-2:#1c2025; --surface-3:#23272d;
+    --ink:#f2f4f6; --ink-2:#b7bec7; --muted:#868d97;
+    --grid:#272b31; --axis:#3a4048; --hairline:rgba(255,255,255,.12);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300;
+    --good-ink:#25b525; --critical-ink:#e56a6a;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -18px rgba(0,0,0,.9);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --plane:#0d0f12; --surface:#171a1e; --surface-2:#1c2025; --surface-3:#23272d;
+  --ink:#f2f4f6; --ink-2:#b7bec7; --muted:#868d97;
+  --grid:#272b31; --axis:#3a4048; --hairline:rgba(255,255,255,.12);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300;
+  --good-ink:#25b525; --critical-ink:#e56a6a;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -18px rgba(0,0,0,.9);
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--plane); color:var(--ink);
+  font-family:"Archivo","Helvetica Neue",Arial,sans-serif;
+  font-size:15px; line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1140px; margin:0 auto; padding:40px 24px 80px}
+@media(max-width:640px){ .wrap{padding:28px 16px 56px} }
+
+/* ---------- typography ---------- */
+h1,h2,h3{margin:0; text-wrap:balance; letter-spacing:-.02em; font-weight:600}
+h1{font-size:clamp(30px,4.4vw,44px); line-height:1.08; letter-spacing:-.032em}
+h2{font-size:22px; letter-spacing:-.024em}
+h3{font-size:16px; letter-spacing:-.014em}
+.eyebrow{
+  font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.13em;
+  color:var(--muted);
+}
+.prose{
+  font-family:"Source Serif 4",Georgia,serif; font-size:17.5px; line-height:1.62;
+  color:var(--ink-2); max-width:62ch;
+}
+.prose strong{color:var(--ink); font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- header ---------- */
+header{padding-bottom:32px; border-bottom:1px solid var(--hairline)}
+.head-meta{display:flex; flex-wrap:wrap; gap:10px 18px; align-items:baseline; margin-bottom:14px}
+.sub{color:var(--ink-2); font-size:17px; margin:10px 0 22px; font-weight:500}
+
+/* ---------- controls ---------- */
+.controls{
+  display:flex; flex-wrap:wrap; gap:14px; align-items:center;
+  padding:14px 0 0; margin-top:26px; border-top:1px solid var(--hairline);
+}
+.switch{
+  display:inline-flex; align-items:center; gap:10px; cursor:pointer;
+  font-size:13.5px; color:var(--ink-2); font-weight:500; user-select:none;
+}
+.switch input{position:absolute; opacity:0; width:0; height:0}
+.track{
+  width:38px; height:22px; border-radius:11px; background:var(--surface-3);
+  border:1px solid var(--hairline); position:relative; transition:background .16s ease;
+  flex:none;
+}
+.knob{
+  position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+  background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,.28);
+  transition:transform .16s ease;
+}
+.switch input:checked + .track{background:var(--s1)}
+.switch input:checked + .track .knob{transform:translateX(16px)}
+.switch input:focus-visible + .track{outline:2px solid var(--s1); outline-offset:2px}
+.hint{font-size:13px; color:var(--muted); max-width:52ch}
+
+/* ---------- hero + kpi ---------- */
+.summary{
+  display:grid; grid-template-columns:minmax(280px,1.15fr) minmax(280px,1.85fr);
+  gap:28px 40px; align-items:start; padding:34px 0 38px;
+  border-bottom:1px solid var(--hairline);
+}
+@media(max-width:820px){ .summary{grid-template-columns:1fr; gap:26px} }
+.hero-label{font-size:13px; color:var(--ink-2); font-weight:500; margin-bottom:6px}
+.hero-fig{font-size:clamp(42px,6.4vw,60px); font-weight:700; letter-spacing:-.04em; line-height:1}
+.hero-note{margin-top:10px; font-size:13.5px; color:var(--muted); max-width:34ch}
+.delta{font-weight:600; font-size:14px; display:inline-flex; align-items:center; gap:5px; margin-top:12px}
+.delta.down{color:var(--critical-ink)} .delta.up{color:var(--good-ink)}
+
+.tiles{display:grid; grid-template-columns:repeat(3,1fr); gap:14px}
+@media(max-width:820px){ .tiles{grid-template-columns:1fr} }
+.tile{
+  background:var(--surface); border:1px solid var(--hairline); border-radius:10px;
+  padding:16px 16px 15px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:6px;
+}
+.tile .t-label{font-size:12.5px; color:var(--ink-2); font-weight:500; line-height:1.35}
+.tile .t-value{font-size:25px; font-weight:600; letter-spacing:-.028em; line-height:1.05}
+.tile .t-foot{font-size:12px; color:var(--muted); line-height:1.4; margin-top:auto}
+
+/* ---------- sections ---------- */
+section{padding:42px 0 0}
+.sec-head{margin-bottom:6px}
+.sec-sub{color:var(--ink-2); font-size:14.5px; margin:8px 0 22px; max-width:70ch}
+
+.card{
+  background:var(--surface); border:1px solid var(--hairline); border-radius:12px;
+  padding:22px 22px 18px; box-shadow:var(--shadow);
+}
+.chart-title{font-size:15px; font-weight:600; letter-spacing:-.012em}
+.chart-sub{font-size:12.5px; color:var(--muted); margin-top:3px}
+
+/* ---------- legend ---------- */
+.legend{display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:14px}
+.lg{display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--ink-2)}
+.lg .key{width:14px; height:3px; border-radius:2px; flex:none}
+.lg .key.sq{width:11px; height:11px; border-radius:3px}
+.lg .key.dash{background:none !important; border-top:2px dashed currentColor; height:0; color:var(--s1)}
+
+/* ---------- charts ---------- */
+.plot{position:relative; width:100%}
+.plot svg{display:block; width:100%; height:auto; overflow:visible}
+.tick{font-size:11px; fill:var(--muted); font-variant-numeric:tabular-nums}
+.axname{font-size:10.5px; fill:var(--muted); letter-spacing:.06em; text-transform:uppercase}
+.dlabel{font-size:12px; font-weight:600; fill:var(--ink)}
+.dlabel.sm{font-size:11.5px; font-weight:500; fill:var(--ink-2)}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 22px}
+.tab{
+  appearance:none; cursor:pointer; font:inherit; font-size:13.5px; font-weight:500;
+  display:flex; flex-direction:column; gap:3px; align-items:flex-start;
+  padding:9px 15px 10px; border-radius:9px; border:1px solid var(--hairline);
+  background:var(--surface); color:var(--ink-2); transition:border-color .14s, background .14s;
+}
+.tab:hover{background:var(--surface-2)}
+.tab[aria-selected="true"]{border-color:var(--ink); background:var(--surface); color:var(--ink)}
+.tab .tb-m{font-weight:600; letter-spacing:-.01em}
+.tab .tb-s{font-size:11.5px; display:flex; align-items:center; gap:5px; color:var(--muted)}
+.tab[aria-selected="true"] .tb-s{color:var(--ink-2)}
+.dot{width:7px; height:7px; border-radius:50%; flex:none}
+.tab:focus-visible{outline:2px solid var(--s1); outline-offset:2px}
+
+/* ---------- month panel ---------- */
+.month{display:grid; grid-template-columns:minmax(260px,.85fr) minmax(300px,1.15fr); gap:26px; align-items:start}
+@media(max-width:900px){ .month{grid-template-columns:1fr} }
+.donut-wrap{display:flex; flex-direction:column; align-items:center}
+.donut-wrap svg{max-width:290px}
+.cat-list{display:flex; flex-direction:column; gap:1px; margin-top:14px; width:100%}
+.cat-row{
+  display:grid; grid-template-columns:12px 1fr auto auto; gap:10px; align-items:center;
+  padding:6px 6px; border-radius:6px; font-size:13px; cursor:default;
+}
+.cat-row:hover{background:var(--surface-2)}
+.cat-row .sw{width:11px; height:11px; border-radius:3px}
+.cat-row .nm{color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cat-row .vl{font-variant-numeric:tabular-nums; font-weight:600; font-size:13px}
+.cat-row .pc{font-variant-numeric:tabular-nums; color:var(--muted); font-size:12px; min-width:34px; text-align:right}
+
+.bars{display:flex; flex-direction:column; gap:11px; margin-top:16px}
+.bar-row{display:grid; grid-template-columns:1fr auto; gap:6px 14px; align-items:center}
+.bar-row .bl{font-size:13px; color:var(--ink-2); display:flex; align-items:center; gap:8px; min-width:0}
+.bar-row .bl span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.bar-row .bv{font-size:13px; font-weight:600; font-variant-numeric:tabular-nums}
+.bar-track{grid-column:1/-1; height:14px; background:var(--surface-2); border-radius:2px 4px 4px 2px}
+.bar-fill{height:14px; border-radius:2px 4px 4px 2px; min-width:3px}
+.chip{
+  font-size:10px; font-weight:600; letter-spacing:.07em; text-transform:uppercase;
+  padding:2px 6px; border-radius:4px; border:1px solid var(--hairline); color:var(--muted); flex:none;
+}
+.chip.conf{color:var(--ink-2)}
+.chip.est{color:var(--serious); border-color:color-mix(in srgb, var(--serious) 40%, transparent)}
+.chip.hol{color:var(--s3); border-color:color-mix(in srgb, var(--s3) 40%, transparent)}
+
+.note{
+  font-family:"Source Serif 4",Georgia,serif; font-size:16px; line-height:1.6; color:var(--ink-2);
+  border-left:2px solid var(--s1); padding:2px 0 2px 16px; margin-top:18px; max-width:60ch;
+}
+.explain h3{margin-bottom:10px}
+.explain .prose + .prose{margin-top:12px}
+.lead{font-size:19px; line-height:1.5; color:var(--ink); font-weight:400}
+
+/* ---------- small multiples ---------- */
+.multi{display:flex; flex-direction:column; gap:16px; margin-top:6px}
+.mrow{display:grid; grid-template-columns:78px 1fr 118px; gap:14px; align-items:center}
+@media(max-width:640px){ .mrow{grid-template-columns:64px 1fr; } .mrow .mtot{grid-column:2; text-align:left; margin-top:-8px} }
+.mrow .mname{font-size:13.5px; font-weight:500; color:var(--ink-2)}
+.stack{display:flex; gap:2px; height:26px; align-items:stretch}
+.stack .seg{border-radius:0; transition:filter .14s}
+.stack .seg:first-child{border-radius:3px 0 0 3px}
+.stack .seg:last-child{border-radius:0 4px 4px 0}
+.stack .seg:hover{filter:brightness(1.12)}
+.mrow .mtot{font-size:13.5px; font-weight:600; font-variant-numeric:tabular-nums; text-align:right}
+.mrow .mtot small{display:block; font-weight:500; font-size:11.5px; color:var(--muted)}
+
+/* ---------- table ---------- */
+.tbl-toggle{
+  appearance:none; cursor:pointer; font:inherit; font-size:13px; font-weight:500;
+  background:none; border:1px solid var(--hairline); border-radius:7px; padding:7px 13px;
+  color:var(--ink-2); margin-bottom:16px;
+}
+.tbl-toggle:hover{background:var(--surface-2)}
+.tbl-toggle:focus-visible{outline:2px solid var(--s1); outline-offset:2px}
+.tbl-scroll{overflow-x:auto; border:1px solid var(--hairline); border-radius:10px; background:var(--surface)}
+table{border-collapse:collapse; width:100%; font-size:13px; min-width:560px}
+th,td{padding:9px 14px; text-align:right; white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{
+  font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted);
+  font-weight:600; border-bottom:1px solid var(--hairline);
+}
+tbody td{font-variant-numeric:tabular-nums; color:var(--ink-2); border-bottom:1px solid var(--hairline)}
+tbody td:first-child{color:var(--ink)}
+tbody tr.sum td{font-weight:600; color:var(--ink)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr.rule td{border-top:1px solid var(--hairline)}
+.cellsw{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:8px; vertical-align:baseline}
+
+/* ---------- footnotes ---------- */
+.foot{margin-top:52px; padding-top:26px; border-top:1px solid var(--hairline)}
+.foot ul{margin:14px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:11px}
+.foot li{font-size:13.5px; color:var(--ink-2); line-height:1.55; padding-left:16px; position:relative; max-width:78ch}
+.foot li::before{content:""; position:absolute; left:0; top:9px; width:5px; height:5px; border-radius:50%; background:var(--axis)}
+
+/* ---------- tooltip ---------- */
+#tip{
+  position:fixed; z-index:99; pointer-events:none; opacity:0; transition:opacity .1s;
+  background:var(--surface); border:1px solid var(--hairline); border-radius:8px;
+  box-shadow:0 4px 20px rgba(0,0,0,.16); padding:9px 11px; font-size:12.5px;
+  min-width:150px; max-width:250px;
+}
+#tip .tt-h{font-weight:600; font-size:12.5px; margin-bottom:6px; color:var(--ink)}
+#tip .tt-r{display:grid; grid-template-columns:12px 1fr auto; gap:8px; align-items:center; margin-top:3px}
+#tip .tt-r .k{width:12px; height:3px; border-radius:2px}
+#tip .tt-r .k.sq{height:9px; width:9px; border-radius:2px}
+#tip .tt-r .n{color:var(--ink-2); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#tip .tt-r .v{font-weight:600; font-variant-numeric:tabular-nums; color:var(--ink)}
+
+@media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+@media print{
+  body{background:#fff}
+  .card,.tile{box-shadow:none; break-inside:avoid}
+  .controls,.tbl-toggle{display:none}
+  section{break-inside:avoid}
+}
+</style>
+
+<div id="tip" role="status" aria-live="polite"></div>
+
+<div class="wrap">
+
+<header>
+  <div class="head-meta">
+    <span class="eyebrow">Condominio Edificio Ejemplo</span>
+    <span class="eyebrow" style="color:var(--axis)">·</span>
+    <span class="eyebrow">Actualizado al 1 de septiembre de 2026</span>
+  </div>
+  <h1>Presupuesto de caja<br>septiembre a diciembre 2026</h1>
+  <p class="sub">Cuánto sale cada mes, en qué se va y cómo queda el saldo del banco.</p>
+  <p class="prose">Todos los meses entran <strong>$12.000.000</strong> por gastos comunes. Lo que sale
+  cambia según la estación: en invierno el gas se dispara y en primavera vuelve a bajar. Este panel muestra
+  esa diferencia mes a mes, sin fórmulas ni tecnicismos.</p>
+
+  <div class="controls">
+    <label class="switch">
+      <input type="checkbox" id="sw-holgura" checked>
+      <span class="track"><span class="knob"></span></span>
+      <span>Incluir holgura para reparaciones</span>
+    </label>
+    <span class="hint" id="holgura-hint"></span>
+  </div>
+</header>
+
+<div class="summary">
+  <div>
+    <div class="hero-label">Saldo proyectado al 31 de diciembre</div>
+    <div class="hero-fig num" id="hero-val">—</div>
+    <div class="delta down" id="hero-delta"></div>
+    <p class="hero-note" id="hero-note"></p>
+  </div>
+  <div class="tiles">
+    <div class="tile">
+      <div class="t-label">Saldo en el banco hoy</div>
+      <div class="t-value num" id="k-saldo">—</div>
+      <div class="t-foot">Cartola del banco al primer día del período</div>
+    </div>
+    <div class="tile">
+      <div class="t-label">Sale cada mes, en promedio</div>
+      <div class="t-value num" id="k-prom">—</div>
+      <div class="t-foot" id="k-prom-foot"></div>
+    </div>
+    <div class="tile">
+      <div class="t-label">Resultado de los cuatro meses</div>
+      <div class="t-value num" id="k-res">—</div>
+      <div class="t-foot" id="k-res-foot"></div>
+    </div>
+  </div>
+</div>
+
+<section>
+  <h2 class="sec-head">El saldo del banco durante 2026</h2>
+  <p class="sec-sub">Los primeros ocho meses son lo que realmente pasó, según la cartola. Los últimos
+  cuatro son la proyección de este presupuesto.</p>
+  <div class="card">
+    <div class="chart-title">Saldo al cierre de cada mes</div>
+    <div class="chart-sub">En millones de pesos</div>
+    <div class="plot" id="plot-saldo"></div>
+    <div class="legend">
+      <span class="lg"><span class="key" style="background:var(--s1)"></span>Real (cartola)</span>
+      <span class="lg"><span class="key dash"></span>Proyectado (presupuesto)</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 class="sec-head">Cuánto falta cada mes</h2>
+  <p class="sec-sub">La diferencia entre los $12.000.000 que entran y lo que sale. Bajo cero significa
+  que ese mes hay que sacar plata del saldo acumulado.</p>
+  <div class="card">
+    <div class="chart-title">Ingresos menos egresos, por mes</div>
+    <div class="chart-sub" id="res-sub"></div>
+    <div class="plot" id="plot-res"></div>
+  </div>
+</section>
+
+<section>
+  <h2 class="sec-head">El mes por dentro</h2>
+  <p class="sec-sub">Elige un mes para ver en qué se reparte el gasto y por qué ese mes cuesta lo que cuesta.</p>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Mes"></div>
+  <div class="month">
+    <div class="card donut-wrap">
+      <div style="width:100%">
+        <div class="chart-title" id="donut-title">—</div>
+        <div class="chart-sub">Reparto del egreso por categoría</div>
+      </div>
+      <div class="plot" id="plot-donut" style="margin-top:8px"></div>
+      <div class="cat-list" id="cat-list"></div>
+    </div>
+    <div>
+      <div class="card explain">
+        <h3 id="ex-title">—</h3>
+        <p class="prose lead" id="ex-lead"></p>
+        <div id="ex-body"></div>
+        <p class="note" id="ex-note"></p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="chart-title">Los gastos más grandes del mes</div>
+        <div class="chart-sub">Línea por línea, de mayor a menor</div>
+        <div class="bars" id="top-bars"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 class="sec-head">Los cuatro meses de una mirada</h2>
+  <p class="sec-sub">El largo de cada barra es lo que cuesta el mes; los colores son las mismas categorías
+  de la torta. Se ve cómo el naranjo —los servicios básicos, sobre todo el gas— se encoge al salir del invierno.</p>
+  <div class="card">
+    <div class="multi" id="multi"></div>
+    <div class="legend" id="multi-legend"></div>
+  </div>
+</section>
+
+<section>
+  <h2 class="sec-head">La tabla completa</h2>
+  <p class="sec-sub">Los mismos números de los gráficos, por si alguien quiere revisarlos uno a uno.</p>
+  <button class="tbl-toggle" id="tbl-toggle" aria-expanded="false">Mostrar la tabla</button>
+  <div class="tbl-scroll" id="tbl-scroll" hidden><table id="tabla"></table></div>
+</section>
+
+<div class="foot">
+  <span class="eyebrow">Sobre estas cifras</span>
+  <ul id="notas"></ul>
+</div>
+
+</div>
+
+<script>
+/* ============================================================
+   DATOS  ·  única fuente del panel.
+   Cifras tomadas de la hoja "Presupuesto" del libro de flujo
+   de caja y de la tabla Banco (cartola al 01-09-2026).
+   ============================================================ */
+const DATOS = {
+  periodo: "Septiembre a diciembre 2026",
+  meses:  ["Septiembre","Octubre","Noviembre","Diciembre"],
+  cortos: ["Sep","Oct","Nov","Dic"],
+  ingresoMensual: 12000000,
+  saldoInicial: 15900000,
+  categorias: ["Personal","Servicios básicos","Administración","Mantenciones","Otros","No recurrente"],
+
+  // Saldo real de cierre de cada mes, según la cartola del banco.
+  historico: [
+    ["Ene", 22000000], ["Feb", 21400000], ["Mar", 23100000], ["Abr", 19800000],
+    ["May", 19900000], ["Jun", 20100000], ["Jul", 17600000], ["Ago", 15400000]
+  ],
+
+  // Una fila por línea del presupuesto. montos = [sep, oct, nov, dic]
+  lineas: [
+    {cat:"Personal",         det:"Sueldos líquidos del personal",      org:"Estimado",   montos:[3200000,3200000,3200000,3200000]},
+    {cat:"Personal",         det:"Cotizaciones previsionales",         org:"Estimado",   montos:[760000,760000,760000,760000]},
+    {cat:"Personal",         det:"Auxiliar de aseo (reingreso)",       org:"Estimado",   montos:[700000,700000,700000,700000]},
+    {cat:"Servicios básicos",det:"Gas de calderas",                    org:"Estimado",   montos:[3900000,3400000,1700000,1800000]},
+    {cat:"Servicios básicos",det:"Electricidad",                       org:"Estimado",   montos:[1250000,1250000,1250000,1250000]},
+    {cat:"Servicios básicos",det:"Agua potable (3 medidores)",         org:"Estimado",   montos:[300000,300000,300000,300000]},
+    {cat:"Servicios básicos",det:"Teléfono e internet",                org:"Confirmado", montos:[25000,25000,25000,25000]},
+    {cat:"Administración",   det:"Empresa administradora",             org:"Confirmado", montos:[700000,700000,700000,700000]},
+    {cat:"Administración",   det:"Seguro del edificio",                org:"Confirmado", montos:[350000,350000,350000,350000]},
+    {cat:"Administración",   det:"Software de gestión",                org:"Confirmado", montos:[25000,25000,25000,25000]},
+    {cat:"Administración",   det:"Correspondencia",                    org:"Confirmado", montos:[30000,30000,30000,30000]},
+    {cat:"Mantenciones",     det:"Sala de calderas",                   org:"Confirmado", montos:[280000,280000,280000,280000]},
+    {cat:"Mantenciones",     det:"Ascensores",                         org:"Confirmado", montos:[230000,230000,230000,230000]},
+    {cat:"Mantenciones",     det:"Piscina",                            org:"Confirmado", montos:[130000,130000,130000,130000]},
+    {cat:"Mantenciones",     det:"Sala de bombas",                     org:"Confirmado", montos:[115000,115000,115000,115000]},
+    {cat:"Mantenciones",     det:"Jardines",                           org:"Confirmado", montos:[110000,110000,110000,110000]},
+    {cat:"Otros",            det:"Artículos de limpieza",              org:"Estimado",   montos:[150000,150000,150000,150000]},
+    {cat:"Otros",            det:"Bidones de agua purificada",         org:"Estimado",   montos:[12000,12000,12000,12000]},
+    {cat:"No recurrente",    det:"Última cuota de un equipo",          org:"Confirmado", montos:[900000,0,0,0]},
+    {cat:"No recurrente",    det:"Holgura para reparaciones",          org:"Holgura",    montos:[1200000,1200000,1200000,1200000]}
+  ],
+
+  explicativos: [
+    {
+      titulo: "El mes más caro de los cuatro",
+      cuerpo: [
+        "Dos gastos que no se repiten caen juntos: el gas de invierno en su punto más alto, más del doble que en noviembre, y la última cuota de un equipo comprado el año pasado.",
+        "El resto es lo de siempre: sueldos y cotizaciones, luz, agua, ascensores, piscina y jardines. Nada de eso se puede mover."
+      ],
+      nota: "Con esa última cuota se termina de pagar el equipo. Desde octubre la línea desaparece del presupuesto."
+    },
+    {
+      titulo: "Empieza a soltar",
+      cuerpo: [
+        "Se va la cuota del equipo y el gas empieza a bajar. El mes cuesta bastante menos que septiembre.",
+        "Sigue en rojo, pero ya solo por el gas: todo lo demás está en su nivel normal."
+      ],
+      nota: "Octubre es el último mes de invierno en la boleta: el consumo de septiembre se factura en octubre, por eso el gas todavía no baja del todo."
+    },
+    {
+      titulo: "El mes que muestra el costo real del edificio",
+      cuerpo: [
+        "El gas cae a menos de la mitad que en septiembre y ya no queda ningún pago extraordinario. Esto es lo que cuesta el edificio funcionando en régimen.",
+        "Es el mes que conviene mirar para decidir si los gastos comunes alcanzan: acá no hay nada excepcional escondido."
+      ],
+      nota: "Sin la holgura de reparaciones, noviembre cierra en azul. Con ella adentro queda prácticamente empatado."
+    },
+    {
+      titulo: "Igual que noviembre",
+      cuerpo: [
+        "Solo sube un poco el gas y el resto se mantiene. Diciembre y noviembre cuestan casi lo mismo.",
+        "En el presupuesto no hay ningún pago de fin de año."
+      ],
+      nota: "Revisa el historial del banco antes de dar por hecho un aguinaldo o un bono de fin de año: si nunca se pagó uno, es un gasto nuevo que hay que agregar aquí."
+    }
+  ],
+
+  notas: [
+    "El ingreso está fijo por gastos comunes, en el promedio de lo recaudado durante el año.",
+    "El saldo inicial sale de la cartola del banco del primer día del período y debe cuadrar exacto con el saldo contable.",
+    "Las líneas indexadas a UF se calculan con el valor de la UF de la última factura, más IVA.",
+    "La holgura no corresponde a ninguna factura: es el promedio histórico de lo gastado en reparaciones no previstas. Se puede apagar con el interruptor de arriba.",
+    "Revisa que los sueldos tengan aplicado el reajuste del año en curso antes de dar por buena la línea de Personal.",
+    "El gas suele ser el gran factor de variación del año: conviene proyectarlo mes a mes y no con un promedio.",
+    "ESTE ARCHIVO USA DATOS DE EJEMPLO. Reemplaza el bloque DATOS por los de tu comunidad; el resto de la página no se toca."
+  ]
+};
+
+/* ============================================================
+   Utilidades
+   ============================================================ */
+const SERIES = ["--s1","--s2","--s3","--s4","--s5","--s6"];
+const cvar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const colorDe = cat => `var(${SERIES[DATOS.categorias.indexOf(cat)] || "--s1"})`;
+
+const fmt = n => {
+  const r = Math.round(n);
+  return (r < 0 ? "−" : "") + "$" + new Intl.NumberFormat("es-CL").format(Math.abs(r));
+};
+const mill = n => {
+  const s = new Intl.NumberFormat("es-CL", {minimumFractionDigits:1, maximumFractionDigits:1}).format(Math.abs(n)/1e6);
+  return (n < 0 ? "−$" : "$") + s + " millones";
+};
+const millCorto = n => {
+  const s = new Intl.NumberFormat("es-CL", {minimumFractionDigits:1, maximumFractionDigits:1}).format(Math.abs(n)/1e6);
+  return (n < 0 ? "−$" : "$") + s + "M";
+};
+
+const SVGNS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs, parent){
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(el, s){ el.textContent = s; return el; }
+
+function niceTicks(min, max, count){
+  const span = (max - min) || 1;
+  const raw = span / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+  const out = [];
+  for (let k = 0; lo + k * step <= hi + step * 1e-6; k++) out.push(Math.round((lo + k * step) * 1e6) / 1e6);
+  return {ticks: out, step};
+}
+
+/* ---- tooltip ---- */
+const tip = document.getElementById("tip");
+function showTip(x, y, titulo, filas){
+  tip.replaceChildren();
+  const h = document.createElement("div"); h.className = "tt-h"; h.textContent = titulo; tip.appendChild(h);
+  filas.forEach(f => {
+    const r = document.createElement("div"); r.className = "tt-r";
+    const k = document.createElement("span"); k.className = "k" + (f.sq ? " sq" : "");
+    k.style.background = f.color || "transparent";
+    if (f.dash){ k.style.background = "transparent"; k.style.borderTop = "2px dashed " + cvar("--s1"); }
+    const n = document.createElement("span"); n.className = "n"; n.textContent = f.nombre;
+    const v = document.createElement("span"); v.className = "v"; v.textContent = f.valor;
+    if (f.color === null) k.style.visibility = "hidden";
+    r.append(k, n, v); tip.appendChild(r);
+  });
+  tip.style.opacity = "1";
+  const w = tip.offsetWidth, hh = tip.offsetHeight;
+  let px = x + 16, py = y - hh / 2;
+  if (px + w > innerWidth - 10) px = x - w - 16;
+  py = Math.max(10, Math.min(py, innerHeight - hh - 10));
+  tip.style.left = px + "px"; tip.style.top = py + "px";
+}
+const hideTip = () => { tip.style.opacity = "0"; };
+addEventListener("scroll", hideTip, {passive:true});
+
+/* ============================================================
+   Estado y cálculo
+   ============================================================ */
+const state = { mes: 0, holgura: true };
+
+const activas = () => DATOS.lineas.filter(l => state.holgura || l.org !== "Holgura");
+const totalMes = i => activas().reduce((a, l) => a + l.montos[i], 0);
+const resultadoMes = i => DATOS.ingresoMensual - totalMes(i);
+function saldos(){
+  const out = []; let s = DATOS.saldoInicial;
+  for (let i = 0; i < 4; i++){ s += resultadoMes(i); out.push(s); }
+  return out;
+}
+function porCategoria(i){
+  return DATOS.categorias
+    .map(c => ({cat: c, monto: activas().filter(l => l.cat === c).reduce((a, l) => a + l.montos[i], 0), color: colorDe(c)}))
+    .filter(d => d.monto > 0);
+}
+const semaforo = r => r >= 0 ? {c:"var(--good)", t:"Sobra " + mill(Math.abs(r))}
+                    : r > -1e6 ? {c:"var(--warning)", t:"Falta " + mill(Math.abs(r))}
+                    : {c:"var(--critical)", t:"Falta " + mill(Math.abs(r))};
+
+/* ============================================================
+   Resumen
+   ============================================================ */
+function renderResumen(){
+  const sal = saldos(), totalEgr = [0,1,2,3].reduce((a,i) => a + totalMes(i), 0);
+  const resTotal = DATOS.ingresoMensual * 4 - totalEgr;
+  const prom = totalEgr / 4;
+  const fin = sal[3], dif = fin - DATOS.saldoInicial;
+
+  document.getElementById("hero-val").textContent = fmt(fin);
+  const hd = document.getElementById("hero-delta");
+  hd.className = "delta " + (dif < 0 ? "down" : "up");
+  hd.textContent = (dif < 0 ? "▼ " : "▲ ") + fmt(Math.abs(dif)) + (dif < 0 ? " menos que hoy" : " más que hoy");
+  document.getElementById("hero-note").textContent =
+    dif < 0 ? "El edificio llega a fin de año con caja, pero gastando parte de la que tiene guardada."
+            : "El edificio llega a fin de año con más caja de la que tiene hoy.";
+
+  document.getElementById("k-saldo").textContent = fmt(DATOS.saldoInicial);
+  document.getElementById("k-prom").textContent  = fmt(prom);
+  document.getElementById("k-prom-foot").textContent =
+    prom > DATOS.ingresoMensual
+      ? fmt(prom - DATOS.ingresoMensual) + " más de lo que entra cada mes"
+      : fmt(DATOS.ingresoMensual - prom) + " menos de lo que entra cada mes";
+
+  const kr = document.getElementById("k-res");
+  kr.textContent = (resTotal < 0 ? "−" : "+") + fmt(Math.abs(resTotal));
+  kr.style.color = resTotal < 0 ? "var(--critical-ink)" : "var(--good-ink)";
+  document.getElementById("k-res-foot").textContent =
+    resTotal < 0 ? "Se cubre con el saldo que ya está en el banco" : "Se suma al saldo que ya está en el banco";
+
+  const holgTotal = DATOS.lineas.filter(l => l.org === "Holgura").reduce((a,l) => a + l.montos.reduce((x,y)=>x+y,0), 0);
+  document.getElementById("holgura-hint").textContent = state.holgura
+    ? "Están incluidos " + fmt(holgTotal) + " reservados para reparaciones que todavía no existen. Apágala para ver solo los compromisos reales."
+    : "Solo compromisos reales: facturas, contratos y cheques ya emitidos.";
+}
+
+/* ============================================================
+   Gráfico 1 · saldo mensual
+   ============================================================ */
+function renderSaldo(){
+  const host = document.getElementById("plot-saldo");
+  host.replaceChildren();
+  const W = 760, H = 320, ml = 42, mr = 78, mt = 22, mb = 42;
+  const pw = W - ml - mr, ph = H - mt - mb;
+  const s = svg("svg", {viewBox:`0 0 ${W} ${H}`, role:"img"}, host);
+  svg("title", {}, s).textContent = "Saldo del banco al cierre de cada mes de 2026";
+
+  const real = DATOS.historico.map(([m,v]) => ({m, v, real:true}));
+  const proy = saldos().map((v,i) => ({m: DATOS.cortos[i], v, real:false}));
+  const pts = real.concat(proy);
+  const maxV = Math.max(...pts.map(p => p.v)) * 1.08;
+  const {ticks} = niceTicks(0, maxV, 6);
+  const yMax = Math.max(...ticks);
+  const X = i => ml + (pw * i) / (pts.length - 1);
+  const Y = v => mt + ph - (v / yMax) * ph;
+
+  ticks.forEach(t => {
+    svg("line", {x1:ml, x2:ml+pw, y1:Y(t), y2:Y(t), stroke:t===0?cvar("--axis"):cvar("--grid"), "stroke-width":1}, s);
+    txt(svg("text", {x:ml-9, y:Y(t)+4, "text-anchor":"end", class:"tick"}, s), (t/1e6).toString().replace(".", ","));
+  });
+  txt(svg("text", {x:ml-9, y:mt-8, "text-anchor":"end", class:"axname"}, s), "MM$");
+
+  pts.forEach((p,i) => txt(svg("text", {x:X(i), y:mt+ph+22, "text-anchor":"middle", class:"tick"}, s), p.m));
+
+  // separador real / proyectado
+  const xSep = (X(real.length - 1) + X(real.length)) / 2;
+  svg("line", {x1:xSep, x2:xSep, y1:mt-4, y2:mt+ph, stroke:cvar("--axis"), "stroke-width":1}, s);
+  txt(svg("text", {x:xSep+7, y:mt+7, class:"axname", "text-anchor":"start"}, s), "PROYECCIÓN");
+
+  const line = arr => arr.map((p,i) => (i ? "L" : "M") + X(pts.indexOf(p)) + " " + Y(p.v)).join(" ");
+  const col = cvar("--s1");
+  svg("path", {d:line(real), fill:"none", stroke:col, "stroke-width":2, "stroke-linejoin":"round", "stroke-linecap":"round"}, s);
+  const dProy = "M" + X(real.length-1) + " " + Y(real[real.length-1].v) +
+        proy.map(p => " L" + X(pts.indexOf(p)) + " " + Y(p.v)).join("");
+  svg("path", {d:dProy, fill:"none", stroke:col, "stroke-width":2,
+               "stroke-dasharray":"6 5", "stroke-linecap":"round"}, s);
+
+  pts.forEach((p,i) => {
+    svg("circle", {cx:X(i), cy:Y(p.v), r:4.5, fill:p.real?col:cvar("--surface"),
+                   stroke:p.real?cvar("--surface"):col, "stroke-width":2}, s);
+  });
+
+  // etiquetas directas: el máximo del año, el último real y el último proyectado
+  const iMax = pts.reduce((b,p,i) => p.v > pts[b].v ? i : b, 0);
+  [[iMax,"middle",-14],[real.length-1,"middle",-14],[pts.length-1,"end",-14]].forEach(([i,anchor,dy],k) => {
+    if (k === 1 && iMax === i) return;
+    const p = pts[i];
+    const t = svg("text", {x: k===2 ? X(i)+10 : X(i), y: Y(p.v)+dy, "text-anchor": k===2 ? "start" : anchor, class:"dlabel"}, s);
+    txt(t, millCorto(p.v));
+    if (k === 2){ t.setAttribute("y", Y(p.v)+4); }
+  });
+
+  // crosshair
+  const cross = svg("line", {x1:0,x2:0,y1:mt,y2:mt+ph, stroke:cvar("--axis"), "stroke-width":1, opacity:0}, s);
+  const halo  = svg("circle", {r:7, fill:"none", stroke:col, "stroke-width":2, opacity:0}, s);
+  const hit = svg("rect", {x:ml-14, y:mt, width:pw+28, height:ph, fill:"transparent"}, s);
+  hit.style.cursor = "crosshair";
+  const at = e => {
+    const r = s.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * W;
+    let i = Math.round(((px - ml) / pw) * (pts.length - 1));
+    i = Math.max(0, Math.min(pts.length - 1, i));
+    const p = pts[i];
+    cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("opacity", 1);
+    halo.setAttribute("cx", X(i)); halo.setAttribute("cy", Y(p.v)); halo.setAttribute("opacity", 1);
+    showTip(e.clientX, e.clientY, p.m + " 2026",
+      [{color: p.real ? col : null, dash: !p.real, nombre: p.real ? "Saldo real" : "Saldo proyectado", valor: fmt(p.v)}]);
+  };
+  hit.addEventListener("pointermove", at);
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("opacity",0); halo.setAttribute("opacity",0); hideTip(); });
+}
+
+/* ============================================================
+   Gráfico 2 · resultado del mes
+   ============================================================ */
+function renderResultado(){
+  const host = document.getElementById("plot-res");
+  host.replaceChildren();
+  document.getElementById("res-sub").textContent =
+    "Entran " + fmt(DATOS.ingresoMensual) + " al mes por gastos comunes";
+
+  const W = 760, H = 250, ml = 62, mr = 20, mt = 26, mb = 40;
+  const pw = W - ml - mr, ph = H - mt - mb;
+  const s = svg("svg", {viewBox:`0 0 ${W} ${H}`, role:"img"}, host);
+  svg("title", {}, s).textContent = "Resultado de cada mes: ingresos menos egresos";
+
+  const vals = [0,1,2,3].map(resultadoMes);
+  const {ticks} = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 4);
+  const dMin = Math.min(...ticks), dMax = Math.max(...ticks);
+  const Y = v => mt + ph - ((v - dMin) / (dMax - dMin)) * ph;
+  const band = pw / 4, bw = Math.min(64, band * 0.44);
+
+  ticks.forEach(t => {
+    svg("line", {x1:ml, x2:ml+pw, y1:Y(t), y2:Y(t), stroke:t===0?cvar("--axis"):cvar("--grid"), "stroke-width":1}, s);
+    txt(svg("text", {x:ml-10, y:Y(t)+4, "text-anchor":"end", class:"tick"}, s),
+        (t<0?"−":"") + "$" + new Intl.NumberFormat("es-CL",{maximumFractionDigits:1}).format(Math.abs(t)/1e6) + "M");
+  });
+
+  vals.forEach((v,i) => {
+    const cx = ml + band*i + band/2;
+    const y0 = Y(0), y1 = Y(v);
+    const top = Math.min(y0,y1), h = Math.max(2, Math.abs(y1-y0));
+    const neg = v < 0;
+    const c = neg ? cvar("--critical") : cvar("--good");
+    const r = 4;
+    // extremo redondeado en el lado del dato, recto en la línea del cero
+    const d = neg
+      ? `M${cx-bw/2} ${y0} L${cx+bw/2} ${y0} L${cx+bw/2} ${y0+h-r} Q${cx+bw/2} ${y0+h} ${cx+bw/2-r} ${y0+h} L${cx-bw/2+r} ${y0+h} Q${cx-bw/2} ${y0+h} ${cx-bw/2} ${y0+h-r} Z`
+      : `M${cx-bw/2} ${y0} L${cx-bw/2} ${y0-h+r} Q${cx-bw/2} ${y0-h} ${cx-bw/2+r} ${y0-h} L${cx+bw/2-r} ${y0-h} Q${cx+bw/2} ${y0-h} ${cx+bw/2} ${y0-h+r} L${cx+bw/2} ${y0} Z`;
+    const path = svg("path", {d, fill:c}, s);
+
+    const lab = svg("text", {x:cx, y: neg ? top+h+18 : top-9, "text-anchor":"middle", class:"dlabel"}, s);
+    txt(lab, (v<0?"−":"+") + "$" + new Intl.NumberFormat("es-CL").format(Math.round(Math.abs(v))));
+    lab.setAttribute("fill", neg ? cvar("--critical-ink") : cvar("--good-ink"));
+
+    txt(svg("text", {x:cx, y: mt+ph+24, "text-anchor":"middle", class:"dlabel sm"}, s), DATOS.meses[i]);
+
+    const hit = svg("rect", {x:cx-band/2, y:mt, width:band, height:ph, fill:"transparent"}, s);
+    hit.addEventListener("pointermove", e => {
+      path.setAttribute("opacity", .82);
+      showTip(e.clientX, e.clientY, DATOS.meses[i] + " 2026", [
+        {color:cvar("--s1"), sq:true, nombre:"Entra", valor:fmt(DATOS.ingresoMensual)},
+        {color:cvar("--s2"), sq:true, nombre:"Sale",  valor:fmt(totalMes(i))},
+        {color:c, sq:true, nombre: v<0 ? "Falta" : "Sobra", valor: fmt(Math.abs(v))}
+      ]);
+    });
+    hit.addEventListener("pointerleave", () => { path.setAttribute("opacity", 1); hideTip(); });
+  });
+}
+
+/* ============================================================
+   Tabs de mes
+   ============================================================ */
+function renderTabs(){
+  const host = document.getElementById("tabs");
+  host.replaceChildren();
+  DATOS.meses.forEach((m,i) => {
+    const r = resultadoMes(i), sem = semaforo(r);
+    const b = document.createElement("button");
+    b.className = "tab"; b.type = "button"; b.setAttribute("role","tab");
+    b.setAttribute("aria-selected", String(i === state.mes));
+    const a = document.createElement("span"); a.className = "tb-m"; a.textContent = m;
+    const c = document.createElement("span"); c.className = "tb-s";
+    const d = document.createElement("span"); d.className = "dot"; d.style.background = sem.c;
+    const t = document.createElement("span"); t.textContent = sem.t;
+    c.append(d, t); b.append(a, c);
+    b.addEventListener("click", () => { state.mes = i; renderMes(); renderTabs(); });
+    host.appendChild(b);
+  });
+}
+
+/* ============================================================
+   Torta del mes + top gastos + explicativo
+   ============================================================ */
+function renderDonut(){
+  const host = document.getElementById("plot-donut");
+  host.replaceChildren();
+  const i = state.mes, datos = porCategoria(i), total = totalMes(i);
+  const S = 300, cx = S/2, cy = S/2, R = 116, r = 72;
+  const s = svg("svg", {viewBox:`0 0 ${S} ${S}`, role:"img"}, host);
+  svg("title", {}, s).textContent = "Reparto del egreso de " + DATOS.meses[i] + " por categoría";
+
+  const gap = 1.3; // grados de aire entre porciones (≈2px de superficie)
+  let ang = -90;
+  const arc = (a0, a1, rr, RR) => {
+    const rad = a => (a * Math.PI) / 180;
+    const p = (a, q) => [cx + q * Math.cos(rad(a)), cy + q * Math.sin(rad(a))];
+    const big = a1 - a0 > 180 ? 1 : 0;
+    const [x1,y1] = p(a0,RR), [x2,y2] = p(a1,RR), [x3,y3] = p(a1,rr), [x4,y4] = p(a0,rr);
+    return `M${x1} ${y1} A${RR} ${RR} 0 ${big} 1 ${x2} ${y2} L${x3} ${y3} A${rr} ${rr} 0 ${big} 0 ${x4} ${y4} Z`;
+  };
+
+  datos.forEach(d => {
+    const sweep = (d.monto / total) * 360;
+    const a0 = ang + gap/2, a1 = ang + sweep - gap/2;
+    const path = svg("path", {d: arc(a0, a1, r, R), fill: d.color}, s);
+    path.style.transition = "opacity .14s";
+    const mid = (a0 + a1) / 2, pct = (d.monto / total) * 100;
+    if (sweep >= 26){
+      const rad = (mid * Math.PI) / 180, q = (r + R) / 2;
+      const t = svg("text", {x: cx + q*Math.cos(rad), y: cy + q*Math.sin(rad) + 4,
+                             "text-anchor":"middle", "font-size":13, "font-weight":600,
+                             fill:"#fff"}, s);
+      txt(t, Math.round(pct) + "%");
+    }
+    const on = e => { path.setAttribute("opacity", .8);
+      showTip(e.clientX, e.clientY, d.cat, [
+        {color:d.color, sq:true, nombre:DATOS.meses[i], valor:fmt(d.monto)},
+        {color:null, nombre:"Del total del mes", valor:pct.toFixed(1).replace(".",",") + "%"}
+      ]); };
+    path.addEventListener("pointermove", on);
+    path.addEventListener("pointerleave", () => { path.setAttribute("opacity", 1); hideTip(); });
+    ang += sweep;
+  });
+
+  txt(svg("text", {x:cx, y:cy-9, "text-anchor":"middle", "font-size":10.5, "font-weight":600,
+                   "letter-spacing":"0.1em", fill:cvar("--muted")}, s), "SALE EN EL MES");
+  const big = svg("text", {x:cx, y:cy+17, "text-anchor":"middle", "font-size":21, "font-weight":700,
+                           fill:cvar("--ink")}, s);
+  txt(big, fmt(total));
+
+  document.getElementById("donut-title").textContent = DATOS.meses[i] + " 2026";
+
+  const list = document.getElementById("cat-list");
+  list.replaceChildren();
+  datos.slice().sort((a,b) => b.monto - a.monto).forEach(d => {
+    const row = document.createElement("div"); row.className = "cat-row";
+    const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = d.color;
+    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = d.cat;
+    const vl = document.createElement("span"); vl.className = "vl"; vl.textContent = fmt(d.monto);
+    const pc = document.createElement("span"); pc.className = "pc";
+    pc.textContent = Math.round((d.monto/total)*100) + "%";
+    row.append(sw, nm, vl, pc); list.appendChild(row);
+  });
+}
+
+function renderTop(){
+  const host = document.getElementById("top-bars");
+  host.replaceChildren();
+  const i = state.mes;
+  const items = activas().filter(l => l.montos[i] > 0)
+    .map(l => ({...l, monto: l.montos[i]}))
+    .sort((a,b) => b.monto - a.monto).slice(0, 7);
+  const max = items[0].monto;
+  items.forEach(it => {
+    const row = document.createElement("div"); row.className = "bar-row";
+    const bl = document.createElement("div"); bl.className = "bl";
+    const sw = document.createElement("span"); sw.className = "dot"; sw.style.background = it.color = colorDe(it.cat);
+    const nm = document.createElement("span"); nm.textContent = it.det;
+    const ch = document.createElement("span");
+    ch.className = "chip " + (it.org === "Confirmado" ? "conf" : it.org === "Holgura" ? "hol" : "est");
+    ch.textContent = it.org;
+    bl.append(sw, nm, ch);
+    const bv = document.createElement("div"); bv.className = "bv"; bv.textContent = fmt(it.monto);
+    const track = document.createElement("div"); track.className = "bar-track";
+    const fill = document.createElement("div"); fill.className = "bar-fill";
+    fill.style.width = Math.max(1.5, (it.monto / max) * 100) + "%";
+    fill.style.background = colorDe(it.cat);
+    track.appendChild(fill);
+    track.addEventListener("pointermove", e => showTip(e.clientX, e.clientY, it.det, [
+      {color:colorDe(it.cat), sq:true, nombre:it.cat, valor:fmt(it.monto)},
+      {color:null, nombre:"Origen", valor:it.org}
+    ]));
+    track.addEventListener("pointerleave", hideTip);
+    row.append(bl, bv, track); host.appendChild(row);
+  });
+}
+
+function renderExplicativo(){
+  const i = state.mes, ex = DATOS.explicativos[i];
+  const r = resultadoMes(i);
+  document.getElementById("ex-title").textContent = ex.titulo;
+  document.getElementById("ex-lead").textContent =
+    "En " + DATOS.meses[i].toLowerCase() + " salen " + fmt(totalMes(i)) + " y entran " +
+    fmt(DATOS.ingresoMensual) + ". " +
+    (r < 0 ? "Faltan " + fmt(Math.abs(r)) + ", que se sacan del saldo del banco."
+           : "Sobran " + fmt(r) + ", que se suman al saldo del banco.");
+  const body = document.getElementById("ex-body");
+  body.replaceChildren();
+  ex.cuerpo.forEach(p => {
+    const el = document.createElement("p"); el.className = "prose"; el.textContent = p; body.appendChild(el);
+  });
+  document.getElementById("ex-note").textContent = ex.nota;
+}
+
+const renderMes = () => { renderDonut(); renderTop(); renderExplicativo(); };
+
+/* ============================================================
+   Cuatro meses · barras apiladas
+   ============================================================ */
+function renderMulti(){
+  const host = document.getElementById("multi");
+  host.replaceChildren();
+  const totales = [0,1,2,3].map(totalMes);
+  const max = Math.max(...totales);
+  totales.forEach((t,i) => {
+    const row = document.createElement("div"); row.className = "mrow";
+    const nm = document.createElement("div"); nm.className = "mname"; nm.textContent = DATOS.meses[i];
+    const holder = document.createElement("div");
+    const st = document.createElement("div"); st.className = "stack";
+    st.style.width = (t / max) * 100 + "%";
+    porCategoria(i).forEach(d => {
+      const seg = document.createElement("div"); seg.className = "seg";
+      seg.style.background = d.color;
+      seg.style.flex = d.monto + " 0 0";
+      seg.addEventListener("pointermove", e => showTip(e.clientX, e.clientY, DATOS.meses[i] + " · " + d.cat, [
+        {color:d.color, sq:true, nombre:"Monto", valor:fmt(d.monto)},
+        {color:null, nombre:"Del mes", valor: Math.round((d.monto/t)*100) + "%"}
+      ]));
+      seg.addEventListener("pointerleave", hideTip);
+      st.appendChild(seg);
+    });
+    holder.appendChild(st);
+    const tot = document.createElement("div"); tot.className = "mtot";
+    tot.textContent = fmt(t);
+    const sm = document.createElement("small");
+    const r = resultadoMes(i);
+    sm.textContent = (r < 0 ? "faltan " : "sobran ") + fmt(Math.abs(r));
+    tot.appendChild(sm);
+    row.append(nm, holder, tot); host.appendChild(row);
+  });
+
+  const lg = document.getElementById("multi-legend");
+  lg.replaceChildren();
+  DATOS.categorias.forEach(c => {
+    const e = document.createElement("span"); e.className = "lg";
+    const k = document.createElement("span"); k.className = "key sq"; k.style.background = colorDe(c);
+    const n = document.createElement("span"); n.textContent = c;
+    e.append(k, n); lg.appendChild(e);
+  });
+}
+
+/* ============================================================
+   Tabla
+   ============================================================ */
+function renderTabla(){
+  const t = document.getElementById("tabla");
+  t.replaceChildren();
+  const thead = document.createElement("thead"), hr = document.createElement("tr");
+  ["Categoría", ...DATOS.meses, "Total"].forEach(h => {
+    const th = document.createElement("th"); th.textContent = h; hr.appendChild(th);
+  });
+  thead.appendChild(hr); t.appendChild(thead);
+
+  const tb = document.createElement("tbody");
+  const fila = (nombre, vals, cls, color) => {
+    const tr = document.createElement("tr"); if (cls) tr.className = cls;
+    const td = document.createElement("td");
+    if (color){ const sw = document.createElement("span"); sw.className = "cellsw"; sw.style.background = color; td.appendChild(sw); }
+    td.appendChild(document.createTextNode(nombre)); tr.appendChild(td);
+    vals.forEach(v => { const c = document.createElement("td"); c.textContent = fmt(v); tr.appendChild(c); });
+    const tot = document.createElement("td"); tot.textContent = fmt(vals.reduce((a,b)=>a+b,0));
+    tr.appendChild(tot); tb.appendChild(tr); return tr;
+  };
+  DATOS.categorias.forEach(c => {
+    const vals = [0,1,2,3].map(i => activas().filter(l => l.cat === c).reduce((a,l)=>a+l.montos[i],0));
+    if (vals.some(v => v > 0)) fila(c, vals, null, colorDe(c));
+  });
+  fila("Total que sale", [0,1,2,3].map(totalMes), "sum rule");
+  fila("Entra por gastos comunes", [0,1,2,3].map(() => DATOS.ingresoMensual), "rule");
+  const rr = fila("Resultado del mes", [0,1,2,3].map(resultadoMes), "sum");
+  [...rr.children].slice(1).forEach(td => {
+    if (td.textContent.startsWith("−")) td.style.color = "var(--critical-ink)";
+  });
+  const sr = fila("Saldo en el banco al cierre", saldos(), "sum");
+  sr.lastElementChild.textContent = "—";
+  t.appendChild(tb);
+}
+
+/* ============================================================
+   Notas y arranque
+   ============================================================ */
+function renderNotas(){
+  const ul = document.getElementById("notas");
+  ul.replaceChildren();
+  DATOS.notas.forEach(n => { const li = document.createElement("li"); li.textContent = n; ul.appendChild(li); });
+}
+
+function renderTodo(){
+  renderResumen(); renderSaldo(); renderResultado();
+  renderTabs(); renderMes(); renderMulti(); renderTabla();
+}
+
+document.getElementById("sw-holgura").addEventListener("change", e => {
+  state.holgura = e.target.checked; renderTodo();
+});
+const tt = document.getElementById("tbl-toggle"), ts = document.getElementById("tbl-scroll");
+tt.addEventListener("click", () => {
+  const open = ts.hidden;
+  ts.hidden = !open;
+  tt.setAttribute("aria-expanded", String(open));
+  tt.textContent = open ? "Ocultar la tabla" : "Mostrar la tabla";
+});
+new MutationObserver(() => renderTodo()).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderTodo);
+
+renderNotas();
+renderTodo();
+</script>
